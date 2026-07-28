@@ -1,90 +1,167 @@
-import Task from "../models/task.js";
+import { AppDataSource } from "../config/orm.config.js";
+import { Task } from "../entities/Task.js";
+
+const taskRepository = AppDataSource.getRepository(Task);
 
 // Get all tasks
 const getTasks = async (req, res) => {
     try {
-        const tasks = await Task.find();
-        res.status(200).json(tasks);
+        const tasks = await taskRepository.find();
+
+        res.status(200).json({
+            success: true,
+            data: tasks,
+        });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
 };
 
-// Get one task
+// Get single task
 const getTask = async (req, res) => {
     try {
-        const task = await Task.findById(req.params.id);
+        const { id } = req.params;
 
-        if (!task) {
-            return res.status(404).json({ message: "Task not found" });
-        }
-
-        res.status(200).json(task);
-    } catch (error) {
-        res.status(500).json({ message: error.message });
-    }
-};
-
-// Create a task
-const createTask = async (req, res) => {
-    try {
-        const { title, description, completed } = req.body;
-
-        if (!title) {
-            return res.status(400).json({ message: "Title is required" });
-        }
-
-        const task = await Task.create({
-            title,
-            description,
-            completed,
+        const task = await taskRepository.findOne({
+            where: { id: parseInt(id) },
         });
 
-        res.status(201).json(task);
+        if (!task) {
+            return res.status(404).json({
+                success: false,
+                message: "Task not found",
+            });
+        }
+
+        res.status(200).json({
+            success: true,
+            data: task,
+        });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
 };
 
-// Update a task
+// Create task
+const createTask = async (req, res) => {
+    try {
+        const { title, description, status, dueDate, userId } = req.body;
+
+        // Validate required field
+        if (!title) {
+            return res.status(400).json({
+                success: false,
+                message: "Title is required",
+            });
+        }
+
+        // Create new task
+        const newTask = taskRepository.create({
+            title,
+            description: description || null,
+            status: status || "Pending",
+            dueDate: dueDate ? new Date(dueDate) : null,
+            userId: userId || null,
+        });
+
+        await taskRepository.save(newTask);
+
+        res.status(201).json({
+            success: true,
+            message: "Task created successfully",
+            data: newTask,
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
+    }
+};
+
+// Update task
 const updateTask = async (req, res) => {
     try {
-        const task = await Task.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            { new: true }
-        );
+        const { id } = req.params;
+        const { title, description, status, dueDate } = req.body;
+
+        const task = await taskRepository.findOne({
+            where: { id: parseInt(id) },
+        });
 
         if (!task) {
-            return res.status(404).json({ message: "Task not found" });
+            return res.status(404).json({
+                success: false,
+                message: "Task not found",
+            });
         }
 
-        res.status(200).json(task);
+        // Update fields
+        if (title) task.title = title;
+        if (description !== undefined) task.description = description;
+        if (status) task.status = status;
+        if (dueDate) task.dueDate = new Date(dueDate);
+
+        await taskRepository.save(task);
+
+        res.status(200).json({
+            success: true,
+            message: "Task updated successfully",
+            data: task,
+        });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
 };
 
-// Delete a task
+// Delete task
 const deleteTask = async (req, res) => {
     try {
-        const task = await Task.findByIdAndDelete(req.params.id);
+        const { id } = req.params;
+
+        const task = await taskRepository.findOne({
+            where: { id: parseInt(id) },
+        });
 
         if (!task) {
-            return res.status(404).json({ message: "Task not found" });
+            return res.status(404).json({
+                success: false,
+                message: "Task not found",
+            });
         }
 
-        res.status(200).json({ message: "Task deleted successfully" });
+        await taskRepository.remove(task);
+
+        res.status(200).json({
+            success: true,
+            message: "Task deleted successfully",
+        });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({
+            success: false,
+            message: error.message,
+        });
     }
 };
 
-export  {
+export {
     getTasks,
     getTask,
     createTask,
     updateTask,
     deleteTask,
 };
-

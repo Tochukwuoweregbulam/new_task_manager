@@ -1,0 +1,6 @@
+PORT=5000
+JWT_SECRET_KEY=tochukwu
+NODE_ENV=development
+
+# SQLite Database
+DATABASE_PATH=./config/tasks.db
